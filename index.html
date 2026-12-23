@@ -56,9 +56,8 @@ h2{font-size:17px;font-weight:600;margin:0 0 12px}
 .modes label:has(:focus-visible){outline:3px solid #6f9bff}
 .row{display:block;width:100%;text-align:start;padding:13px 0;border-top:1px solid #38383b}
 .row small{display:block;font-size:14px;line-height:1.6;color:#b4b4b8}
-.sites{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.sites button{min-height:46px;border-radius:12px;background:#38383b;font-size:15px}
-#close{display:block;width:100%;min-height:52px;margin-top:12px;border-radius:14px;background:#fff;color:#000;font-weight:600}
+#works{margin:14px 0 0;padding-top:14px;border-top:1px solid #38383b;font-size:14px;color:#b4b4b8}
+#close{display:block;width:100%;min-height:52px;margin-top:18px;border-radius:14px;background:#fff;color:#000;font-weight:600}
 </style>
 </head>
 <body>
@@ -84,16 +83,10 @@ h2{font-size:17px;font-weight:600;margin:0 0 12px}
     <label><input type="radio" name="mode" value="480">480</label>
     <label><input type="radio" name="mode" value="audio">Audio</label>
   </div>
-  <div class="row">Sign in<small>For posts that only members can see. Sign in inside a-Shell, close a-Shell completely, then come back here. Nazzel never sees your password.</small>
-    <div class="sites">
-      <button data-login="https://x.com/login">X</button>
-      <button data-login="https://www.instagram.com/accounts/login/">Instagram</button>
-      <button data-login="https://m.facebook.com/login/">Facebook</button>
-    </div>
-  </div>
   <button class="row" id="update">Update<small>Try this when a site that used to work stops working.</small></button>
   <button class="row" id="clean">Delete temporary copies<small>Removes the files inside a-Shell only. Videos saved to Photos stay.</small></button>
   <button class="row" id="copy">Copy setup command<small>If a-Shell does not open by itself, open it and paste this.</small></button>
+  <p id="works">Works with public videos on YouTube, TikTok, Instagram, Facebook, X, Threads, Reddit, Snapchat, Pinterest, Vimeo and many more. No account needed.</p>
   <button id="close">Done</button>
 </dialog>
 <script src="app.js"></script>

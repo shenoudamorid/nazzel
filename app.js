@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const HOME = new URL('./', location.href).href;
-const SCRIPT = '2'; // raise it with every change to nazzel.py, so phones fetch the new one
+const SCRIPT = '3'; // raise it with every change to nazzel.py, so phones fetch the new one
 const STALE = 10 * 864e5; // sites change often, so the downloader refreshes itself every 10 days
 const PACKAGES = 'certifi yt-dlp yt-dlp-ejs yt-dlp-apple-webkit-jsi';
 
@@ -115,9 +115,6 @@ document.querySelectorAll('[name=mode]').forEach(input => {
   input.onchange = () => store.set('mode', input.value);
 });
 $('update').onclick = () => { $('sheet').close(); markUpdated(); run(setupCommand()); };
-document.querySelectorAll('[data-login]').forEach(button => {
-  button.onclick = () => { $('sheet').close(); run([...start, 'internalbrowser ' + button.dataset.login].join('\n')); };
-});
 $('clean').onclick = () => { if (confirm('Delete all temporary copies from a-Shell?')) { $('sheet').close(); run(cleanCommand()); } };
 $('copy').onclick = async () => {
   const label = $('copy').firstChild;

@@ -6,29 +6,39 @@
     python3 nazzel.py clean                 delete the downloaded files
 
 <link64> is the video link in base64url, so no character of it can reach the shell.
-<mode> is best, 720, 480 or audio. Messages are short English on purpose: the terminal
-does not join Arabic letters.
+<mode> is best, 720, 480 or audio.
+
+There is no sign-in. A link is tried with yt-dlp first. If that fails, the public page that the
+site itself offers for embedding the post is read, and then the post's own page. What the site
+shows only to its members is not downloaded.
 """
 import base64
+import html
 import os
 import re
 import subprocess
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVE = os.path.join(HERE, "Nazzel")
 COPIED = os.path.join(HERE, ".nazzel-link")
+MODES = ("best", "720", "480", "audio")
 # One post on these sites can hold several videos. Everywhere else only the linked video is taken.
 ALBUM_SITES = ("instagram.com", "twitter.com", "x.com", "threads.net", "threads.com", "reddit.com", "facebook.com")
 ALBUM_MAX = 10
-# These hide some posts from visitors. The person can sign in inside a-Shell's own browser (Nazzel settings).
-ACCOUNT_SITES = ("twitter.com", "x.com", "instagram.com", "facebook.com", "fb.watch", "threads.net", "threads.com")
-SIGN_INS = os.path.expanduser("~/Library/Cookies/Cookies.binarycookies")
-MODES = ("best", "720", "480", "audio")
+SITES = {
+    "youtube.com": "YouTube", "youtu.be": "YouTube", "tiktok.com": "TikTok", "instagram.com": "Instagram",
+    "facebook.com": "Facebook", "fb.watch": "Facebook", "fb.com": "Facebook", "twitter.com": "X", "x.com": "X",
+    "threads.net": "Threads", "threads.com": "Threads", "reddit.com": "Reddit", "redd.it": "Reddit",
+    "snapchat.com": "Snapchat", "pinterest.com": "Pinterest", "pin.it": "Pinterest", "vimeo.com": "Vimeo",
+    "dailymotion.com": "Dailymotion", "twitch.tv": "Twitch", "linkedin.com": "LinkedIn", "t.me": "Telegram",
+}
+SOCIAL = ("Instagram", "Facebook", "X", "Threads", "TikTok", "Snapchat", "Reddit", "LinkedIn", "Pinterest", "Telegram")
 PHOTOS_CODECS = ("avc", "h264", "hev", "hvc", "h265")
 
-GREEN, YELLOW, RED, BOLD, END = "\033[92m", "\033[93m", "\033[91m", "\033[1m", "\033[0m"
+GREEN, YELLOW, RED, BOLD, DIM, END = "\033[92m", "\033[93m", "\033[91m", "\033[1m", "\033[2m", "\033[0m"
 
 
 class Log:
@@ -48,6 +58,8 @@ class Log:
 def say(text, color=""):
     print(f"{color}{text}{END if color else ''}", flush=True)
 
+
+# ---- the link -------------------------------------------------------------------------------
 
 def decode_link(text):
     return find_link(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)).decode("utf-8"))
@@ -72,10 +84,16 @@ def find_link(text):
 
 def on_site(link, sites):
     host = re.sub(r"^https?://([^/:?#]+).*$", r"\1", link, flags=re.I).lower()
-    return any(host == s or host.endswith("." + s) for s in sites)
+    return next((s for s in sites if host == s or host.endswith("." + s)), None)
 
 
-def options(mode, link, stamp, signed_in=False):
+def site_name(link):
+    return SITES.get(on_site(link, SITES)) or re.sub(r"^https?://(?:www\.)?([^/:?#]+).*$", r"\1", link, flags=re.I)
+
+
+# ---- yt-dlp ---------------------------------------------------------------------------------
+
+def options(mode, link, stamp, **more):
     album = on_site(link, ALBUM_SITES)
     opts = {
         "outtmpl": os.path.join(SAVE, stamp + "_%(autonumber)02d.%(ext)s"),
@@ -91,9 +109,8 @@ def options(mode, link, stamp, signed_in=False):
         "progress_hooks": [on_progress],
         "postprocessor_hooks": [on_process],
         "cachedir": os.path.join(HERE, ".nazzel-cache"),
+        **more,
     }
-    if signed_in:
-        opts["cookiesfrombrowser"] = ("safari",)
     if mode == "audio":
         opts["format"] = "ba[ext=m4a]/ba/b"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}]
@@ -112,50 +129,164 @@ def on_progress(state):
     if state["status"] == "downloading":
         done = state.get("downloaded_bytes") or 0
         total = state.get("total_bytes") or state.get("total_bytes_estimate")
-        amount = f"{min(done / total, 1):.0%}" if total else f"{done / 1048576:.1f} MB"
-        print(f"\r{YELLOW}Downloading {amount}{END}   ", end="", flush=True)
+        speed = f"  {state['speed'] / 1048576:.1f} MB/s" if state.get("speed") else ""
+        if total:
+            part = min(done / total, 1)
+            bar = "█" * int(part * 20) + "░" * (20 - int(part * 20))
+            print(f"\r{bar} {part:4.0%}{speed}   ", end="", flush=True)
+        else:
+            print(f"\r{done / 1048576:.1f} MB{speed}   ", end="", flush=True)
     elif state["status"] == "finished":
-        print(f"\r{GREEN}Downloaded{END}            ", flush=True)
+        print(f"\r{GREEN}{'█' * 20} 100%{END}               ", flush=True)
 
 
 def on_process(state):
     if state["status"] == "started" and not Log.prepared:
         Log.prepared = True
-        say("Preparing the file...", YELLOW)
+        say("Preparing the file...", DIM)
 
 
-def needs_account(link, error):
-    """True for errors that these sites also give when a post is only hidden from visitors."""
-    signs = ("no video", "log in", "login", "logged", "cookies", "authenticat", "authoriz", "not available",
-             "unavailable", "empty media", "nsfw", "cannot parse", "unsupported url")
-    return on_site(link, ACCOUNT_SITES) and any(sign in str(error).lower() for sign in signs)
+def run(ydl, link):
+    Log.last = ""
+    info = ydl.extract_info(link, download=True)
+    if info and "entries" in info:
+        info["entries"] = list(info["entries"] or [])
+    entries = [e for e in (info or {}).get("entries", [info]) if e]
+    if not any(os.path.exists(d.get("filepath") or "") for e in entries for d in e.get("requested_downloads") or []):
+        raise RuntimeError(Log.last or "no video")
+    return entries
 
 
-def explain(error, link=""):
-    text = re.sub(r"\x1b\[[0-9;]*m", "", str(error))
-    low = text.lower()
-    if needs_account(link, error):
-        if os.path.exists(SIGN_INS):
-            return ("No video here, or your account cannot see it. If you are not signed in, "
-                    "open Nazzel settings and choose the site under Sign in."), text
-        return ("No video is visible without an account. If the post does have a video, "
-                "open Nazzel settings and choose the site under Sign in."), text
-    rules = [
-        (("drm",), "This video is DRM protected. It cannot be downloaded."),
-        (("unsupported url", "no video", "no media", "there is no video"), "No video was found on this page."),
-        (("log in", "login", "logged-in", "private", "cookies", "sign in to confirm your age", "members-only"),
-         "This video is private or needs an account."),
-        (("not a bot", "error 429", "rate-limit", "rate limit"), "The site is refusing for now. Wait a little and try again."),
-        (("not available in your country", "geo restrict", "geo-restrict"), "This video is not available in your country."),
-        (("unavailable", "removed", "error 404", "error 410"), "This video was removed, or the link is wrong."),
-        (("no space left",), "The iPhone is full. Free some space and try again."),
-        (("resolve", "timed out", "network", "connection", "unreachable"), "The site did not answer. Check the internet and try again."),
-    ]
-    for keys, message in rules:
-        if any(k in low for k in keys):
-            return message, text
-    return "The download did not work. In the Nazzel app tap Update, then try again.", text
+# ---- the site's own public pages --------------------------------------------------------------
 
+def read_page(ydl, link):
+    """The page as a visitor gets it, and its final address."""
+    from yt_dlp.networking import Request
+    from yt_dlp.networking.impersonate import ImpersonateTarget
+
+    target = ImpersonateTarget()
+    ways = [{"impersonate": target}] if ydl._impersonate_target_available(target) else []
+    problem = None
+    for extensions in [*ways, {}]:
+        try:
+            with ydl.urlopen(Request(link, headers={"Accept-Language": "en-US,en;q=0.9"}, extensions=extensions)) as page:
+                return page.read(12_000_000).decode("utf-8", "replace"), page.url
+        except Exception as error:
+            problem = error
+    raise problem
+
+
+def full_address(ydl, link):
+    """Share links (fb.watch, vm.tiktok.com, /share/...) lead to the post's real address."""
+    if not re.search(r"/share/|//(?:fb\.watch|fb\.com|v[mt]\.tiktok\.com|(?:www\.)?tiktok\.com/t/)", link):
+        return link
+    try:
+        final = read_page(ydl, link)[1]
+    except Exception:
+        return link
+    forward = urllib.parse.parse_qs(urllib.parse.urlsplit(final).query).get("next")
+    return forward[0] if forward and forward[0].startswith("https://") else final
+
+
+def public_pages(link):
+    """Where the site shows this post to everybody: first its embed page, then the post itself."""
+    name, pages = site_name(link), []
+    if name == "Instagram" and (post := re.search(r"/(?:p|reels?|tv)/([\w-]+)", link)):
+        pages = [f"https://www.instagram.com/p/{post[1]}/embed/captioned/", f"https://www.instagram.com/p/{post[1]}/"]
+    elif name == "Facebook":
+        pages = ["https://www.facebook.com/plugins/video.php?href=" + urllib.parse.quote(link, safe=""), link]
+    elif name == "TikTok" and (post := re.search(r"/(?:video|v|photo|embed)/(?:v2/)?(\d+)", link)):
+        pages = [f"https://www.tiktok.com/embed/v2/{post[1]}", link]
+    elif name == "Threads" and (post := re.search(r"/(@[\w.]+)/post/([\w-]+)", link)):
+        pages = [f"https://www.threads.com/{post[1]}/post/{post[2]}/embed", link]
+    elif name not in ("YouTube", "X"):
+        pages = [link]
+    return pages
+
+
+MEDIA = r'"(https?:[^"\s]{12,}?)"'
+CLUES = [re.compile(pattern) for pattern in (
+    r'"video_url"\s*:\s*' + MEDIA,
+    r'"video_versions"\s*:\s*\[\s*\{[^\]]*?"url"\s*:\s*' + MEDIA,
+    r'"(?:browser_native_hd_url|playable_url_quality_hd|hd_src_no_ratelimit|hd_src)"\s*:\s*' + MEDIA,
+    r'"(?:browser_native_sd_url|playable_url|sd_src_no_ratelimit|sd_src)"\s*:\s*' + MEDIA,
+    r'"playAddr"\s*:\s*' + MEDIA,
+    r'"video"\s*:\s*\{[^{}]*?"urls"\s*:\s*\[\s*' + MEDIA,
+    r'<meta[^>]+(?:property|name)="(?:og:video(?::secure_url|:url)?|twitter:player:stream)"[^>]+content=' + MEDIA,
+    r'<meta[^>]+content=' + MEDIA + r'[^>]+(?:property|name)="(?:og:video(?::secure_url|:url)?|twitter:player:stream)"',
+    r'"contentUrl"\s*:\s*' + MEDIA,
+    r'<(?:video|source)\b[^>]*?\ssrc=' + MEDIA,
+)]
+
+
+def find_videos(page, post=""):
+    """Video addresses in a page, best first. The data is often JSON quoted inside JSON, so quotes are peeled."""
+    text = page
+    for _ in range(4):
+        # Read from where the post itself starts, so a suggested video is not taken in its place.
+        spots = [text[text.find(post):]] if post and post in text else []
+        for part in [*spots, text]:
+            for clue in CLUES:
+                found = []
+                for match in clue.finditer(part):
+                    address = html.unescape(match[1]).replace("\\/", "/").replace("\\u0026", "&").replace("\\u0025", "%")
+                    if "\\" not in address and address not in found:
+                        found.append(address)
+                if found:
+                    return found
+        peeled = text.replace("\\\\", "\\").replace('\\"', '"').replace("\\/", "/")
+        if peeled == text:
+            break
+        text = peeled
+    return []
+
+
+def from_public_pages(ydl, link):
+    link = full_address(ydl, link)
+    for address in public_pages(link):
+        try:
+            page, final = read_page(ydl, address)
+        except Exception:
+            continue
+        if re.search(r"/(?:accounts/)?login", urllib.parse.urlsplit(final).path):
+            continue
+        post = next(iter(re.findall(r"/(?:p|reels?|tv|post|video|videos)/(?:v2/)?([\w-]{6,})", link)), "")
+        videos = find_videos(page, post)
+        # An Instagram embed lists the videos of that one post. Any other page may add suggestions after it.
+        limit = ALBUM_MAX if "/embed/captioned" in address else 1
+        entries = []
+        for video in videos[:limit]:
+            try:
+                entries += run(ydl, video)
+            except Exception:
+                continue
+        if entries:
+            for entry in entries:
+                entry["title"] = site_name(link)
+            return entries
+    return []
+
+
+def ways(link, mode, stamp):
+    """Every way to get the link, in order. Each one gives a list of downloaded entries."""
+    import yt_dlp
+
+    def direct(**more):
+        with yt_dlp.YoutubeDL(options(mode, link, stamp, **more)) as ydl:
+            return run(ydl, link)
+
+    def pages():
+        with yt_dlp.YoutubeDL(options(mode, link, stamp)) as ydl:
+            return from_public_pages(ydl, link)
+
+    yield direct
+    if site_name(link) == "X":
+        yield lambda: direct(extractor_args={"twitter": {"api": ["syndication"]}})
+    elif site_name(link) != "YouTube":
+        yield pages
+
+
+# ---- files ------------------------------------------------------------------------------------
 
 def safe_name(title, stamp):
     name = re.sub(r"[^A-Za-z0-9]+", "_", title or "").strip("_")[:50].strip("_")
@@ -177,7 +308,7 @@ def photos_ready(path, codec):
         codec = video_codec(path)
     if not codec or codec.lower().startswith(PHOTOS_CODECS):
         return path
-    say("Converting for the Photos app. This can take a while...", YELLOW)
+    say("Converting for the Photos app. This can take a while...", DIM)
     target = os.path.splitext(path)[0] + "_h264.mp4"
     for encoder in (["h264_videotoolbox", "-b:v", "6M"], ["libx264", "-preset", "veryfast", "-crf", "21"]):
         command = ["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-c:v", *encoder,
@@ -194,54 +325,43 @@ def photos_ready(path, codec):
     return path
 
 
-def fetch(link, opts):
-    import yt_dlp
-
-    Log.last = ""
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(link, download=True)
-    if info and "entries" in info:
-        info["entries"] = list(info["entries"] or [])
-    if not info or info.get("entries") == []:
-        raise RuntimeError(Log.last or "no video")
-    return info
-
-
 def download(link, mode):
     os.makedirs(SAVE, exist_ok=True)
     stamp = time.strftime("%m%d_%H%M%S")
-    say("Reading the link...", YELLOW)
-    try:
-        info = fetch(link, options(mode, link, stamp))
-    except Exception as error:
-        # The account is used only for a post that visitors cannot see, never for ordinary downloads.
-        if not (needs_account(link, error) and os.path.exists(SIGN_INS)):
-            raise
-        say("Trying with your account...", YELLOW)
-        info = fetch(link, options(mode, link, stamp, signed_in=True))
-    entries = [e for e in info.get("entries") or [info] if e]
+    say("Finding the video...", DIM)
+    first_error, entries = None, []
+    for number, way in enumerate(ways(link, mode, stamp)):
+        if number:
+            say("Trying another way...", DIM)
+        try:
+            entries = way()
+        except Exception as error:
+            first_error = first_error or error
+            if final_answer(error):
+                break
+        if entries:
+            break
+    if not entries:
+        raise first_error or RuntimeError("no video")
     files = []
-    for number, entry in enumerate(entries, 1):
+    for entry in entries:
         for item in entry.get("requested_downloads") or []:
             path = item.get("filepath")
             if not path or not os.path.exists(path):
                 continue
             if mode != "audio":
                 path = photos_ready(path, item.get("vcodec") or entry.get("vcodec"))
-            label = stamp if len(entries) == 1 else f"{stamp}_{number}"
+            label = stamp if len(entries) == 1 else f"{stamp}_{len(files) + 1}"
             final = os.path.join(SAVE, safe_name(entry.get("title"), label) + os.path.splitext(path)[1])
             os.replace(path, final)
             files.append(final)
-    if not files:
-        raise RuntimeError(Log.last or "no video")
     return files
 
 
 def share(files, mode):
     hint = "Save to Files" if mode == "audio" else "Save Video"
     for number, path in enumerate(files, 1):
-        size = os.path.getsize(path) / 1048576
-        say(f"\nDONE  {size:.1f} MB", BOLD + GREEN)
+        say(f"\nDONE  {os.path.getsize(path) / 1048576:.1f} MB", BOLD + GREEN)
         say(f"Now choose: {hint}")
         subprocess.run(["open", path])
         if number < len(files):
@@ -251,6 +371,51 @@ def share(files, mode):
                 break
 
 
+# ---- messages -----------------------------------------------------------------------------------
+
+def final_answer(error):
+    """Errors that no other way can change."""
+    low = str(error).lower()
+    return "drm" in low or "no space left" in low
+
+
+def explain(error, link=""):
+    text = re.sub(r"\x1b\[[0-9;]*m", "", str(error))
+    low, name = text.lower(), site_name(link) if link else ""
+    rules = [
+        (("drm",), "This video is DRM protected. It cannot be downloaded."),
+        (("no space left",), "The iPhone is full. Free some space and try again."),
+        (("not a bot", "error 429", "rate-limit", "rate limit"), "The site is refusing for now. Wait a little and try again."),
+        (("not available in your country", "geo restrict", "geo-restrict"), "This video is not available in your country."),
+        (("resolve", "timed out", "network", "connection", "unreachable"), "The site did not answer. Check the internet and try again."),
+    ]
+    hidden = ("no video", "log in", "login", "logged", "private", "cookies", "authenticat", "authoriz", "empty media",
+              "nsfw", "unavailable", "not available", "unsupported url", "members-only", "age-restrict", "confirm your age")
+    if name in SOCIAL:
+        rules.append((hidden, f"{name} does not show a video here to the public. "
+                              "The post has no video, or only signed-in members can see it."))
+    rules += [
+        (("unsupported url", "no video", "no media"), "No video was found on this page."),
+        (("log in", "login", "private", "cookies", "confirm your age", "members-only"), "This video is not public."),
+        (("unavailable", "removed", "error 404", "error 410"), "This video was removed, or the link is wrong."),
+    ]
+    for keys, message in rules:
+        if any(k in low for k in keys):
+            return message, text
+    return "The download did not work. In Nazzel settings tap Update, then try again.", text
+
+
+def browser_mode():
+    """Instagram, TikTok and Facebook answer visitors reliably only through a-Shell's curl_cffi."""
+    try:
+        import yt_dlp
+        from yt_dlp.networking.impersonate import ImpersonateTarget
+        with yt_dlp.YoutubeDL({"quiet": True, "logger": Log()}) as ydl:
+            return ydl._impersonate_target_available(ImpersonateTarget())
+    except Exception:
+        return False
+
+
 def main(args):
     action = args[0] if args else ""
     if action == "ready":
@@ -258,6 +423,8 @@ def main(args):
 
         os.makedirs(SAVE, exist_ok=True)
         say(f"\nREADY  (yt-dlp {yt_dlp.version.__version__})", BOLD + GREEN)
+        if not browser_mode():
+            say("Update a-Shell in the App Store: Instagram, TikTok and Facebook need the latest one.", YELLOW)
         say("Go back to the Nazzel app.")
         return 0
     if action == "clean":
@@ -276,18 +443,18 @@ def main(args):
             say("Copy the video link, go back to Nazzel and tap the circle.")
             say("If iPhone asks to paste, choose Allow Paste.")
             return 1
-        say(link[:70], GREEN)
+        say(f"\n{site_name(link)}", BOLD)
         try:
             share(download(link, mode), mode)
             return 0
         except KeyboardInterrupt:
             say("\nStopped.", RED)
         except ImportError:
-            say("\nSetup is not finished. In the Nazzel app tap Update.", RED)
+            say("\nSetup is not finished. In Nazzel settings tap Update.", RED)
         except Exception as error:
             message, detail = explain(error, link)
             say(f"\n{message}", BOLD + RED)
-            say(detail[:300])
+            say(detail[:240], DIM)
         return 1
     print(__doc__)
     return 2

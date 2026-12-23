@@ -14,9 +14,13 @@ A black screen with one circle. Copy a video link, tap the circle, and the downl
 
 The circle opens a-Shell and runs `nazzel.py`, which reads the copied link and downloads the video on the iPhone itself with [yt-dlp](https://github.com/yt-dlp/yt-dlp). There is no server. Videos come out as MP4 files that the Photos app accepts.
 
-For posts that only members can see, sign in from the settings. The account is used only when the download finds no video without it, and the sign-in stays inside a-Shell on the phone.
+No account is used anywhere. Each link is tried in more than one way:
 
-It does not download DRM protected video (Netflix, Shahid). Only download what you have the right to keep.
+1. yt-dlp, with a-Shell's browser-like networking (`curl_cffi`), which Instagram, TikTok and Facebook need.
+2. The page the site offers for embedding the post (Instagram, Facebook, TikTok, Threads), or X's embed data.
+3. The post's own public page.
+
+Posts that a site shows only to its members, and DRM protected video (Netflix, Shahid), are not downloaded. Only download what you have the right to keep.
 
 | File | What it does |
 | --- | --- |
