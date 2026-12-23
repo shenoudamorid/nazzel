@@ -1,9 +1,8 @@
 {
-  "name": "نزّل",
-  "short_name": "نزّل",
-  "description": "انسخ رابط الفيديو ودوس على الدايرة.",
-  "lang": "ar",
-  "dir": "rtl",
+  "name": "Nazzel",
+  "short_name": "Nazzel",
+  "description": "Copy a video link and tap the circle.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

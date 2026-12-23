@@ -1,25 +1,24 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>نزّل</title>
-<meta name="description" content="انسخ رابط الفيديو ودوس على الدايرة.">
+<title>Nazzel</title>
+<meta name="description" content="Copy a video link and tap the circle.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="نزّل">
+<meta name="apple-mobile-web-app-title" content="Nazzel">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <style>
 @font-face{font-family:Lalezar;src:url(fonts/lalezar.woff2) format("woff2");font-display:block}
-@font-face{font-family:Readex;src:url(fonts/readex-ar.woff2) format("woff2");font-weight:160 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE80-FEFC}
-@font-face{font-family:Readex;src:url(fonts/readex-la.woff2) format("woff2");font-weight:160 700;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Readex;src:url(fonts/readex.woff2) format("woff2");font-weight:160 700;font-display:swap}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none}
-body{font:400 17px/1.7 Readex,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+body{font:400 17px/1.6 Readex,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid #6f9bff;outline-offset:6px}
 [hidden]{display:none!important}
@@ -30,8 +29,8 @@ main{height:100dvh;display:grid;grid-template-rows:1fr auto 1fr;justify-items:ce
 #circle svg{width:26%;height:auto;display:block;overflow:visible}
 #circle .arrow{transform-box:fill-box}
 #circle.go .arrow{animation:drop .55s cubic-bezier(.5,0,.4,1)}
-#word{font:400 clamp(56px,19vw,96px)/1 Lalezar,Readex,sans-serif;margin-top:.12em}
-#word.long{font-size:clamp(38px,12vw,60px)}
+#word{font:400 clamp(52px,17vw,88px)/1 Lalezar,Readex,sans-serif;margin-top:.12em}
+#word.long{font-size:clamp(40px,13vw,66px)}
 #circle::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:4px solid transparent}
 #circle.go::after{border-top-color:#fff;animation:spin .9s linear infinite}
 @keyframes drop{0%{transform:none;opacity:1}45%{transform:translateY(70%);opacity:0}46%{transform:translateY(-70%);opacity:0}100%{transform:none;opacity:1}}
@@ -41,7 +40,7 @@ main{height:100dvh;display:grid;grid-template-rows:1fr auto 1fr;justify-items:ce
 #below{grid-row:3;align-self:start;margin-top:40px;text-align:center;max-width:21em}
 #say{margin:0;text-wrap:balance}
 #alt{margin-top:10px;min-height:44px;padding:0 14px;color:#9db8ff;text-decoration:underline;text-underline-offset:5px}
-#gear{grid-row:1;grid-column:1;align-self:start;justify-self:start;width:48px;height:48px;margin:-4px -12px 0;display:grid;place-items:center;color:#a6a6a6}
+#gear{grid-row:1;grid-column:1;align-self:start;justify-self:end;width:48px;height:48px;margin:-4px -12px 0;display:grid;place-items:center;color:#a6a6a6}
 #gear svg{width:26px;height:26px}
 
 dialog{width:100%;max-width:520px;margin:auto auto 0;border:0;padding:26px 24px calc(env(safe-area-inset-bottom) + 24px);background:#1b1b1d;color:#fff;border-radius:28px 28px 0 0;max-height:88dvh;overflow:auto}
@@ -57,17 +56,19 @@ h2{font-size:17px;font-weight:600;margin:0 0 12px}
 .modes label:has(:focus-visible){outline:3px solid #6f9bff}
 .row{display:block;width:100%;text-align:start;padding:13px 0;border-top:1px solid #38383b}
 .row small{display:block;font-size:14px;line-height:1.6;color:#b4b4b8}
+.sites{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.sites button{min-height:46px;border-radius:12px;background:#38383b;font-size:15px}
 #close{display:block;width:100%;min-height:52px;margin-top:12px;border-radius:14px;background:#fff;color:#000;font-weight:600}
 </style>
 </head>
 <body>
 <main>
-  <button id="gear" aria-label="الإعدادات" hidden>
+  <button id="gear" aria-label="Settings" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
   </button>
   <button id="circle" aria-describedby="say">
     <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="arrow" d="M30 5v46M10 33l20 20 20-20"/></svg>
-    <span id="word">نزّل</span>
+    <span id="word">Download</span>
   </button>
   <div id="below" aria-live="polite">
     <p id="say"></p>
@@ -75,18 +76,25 @@ h2{font-size:17px;font-weight:600;margin:0 0 12px}
   </div>
 </main>
 
-<dialog id="sheet" aria-label="الإعدادات">
-  <h2>الجودة</h2>
-  <div class="modes" role="radiogroup" aria-label="الجودة">
-    <label><input type="radio" name="mode" value="best">أعلى</label>
+<dialog id="sheet" aria-label="Settings">
+  <h2>Quality</h2>
+  <div class="modes" role="radiogroup" aria-label="Quality">
+    <label><input type="radio" name="mode" value="best">Best</label>
     <label><input type="radio" name="mode" value="720">720</label>
     <label><input type="radio" name="mode" value="480">480</label>
-    <label><input type="radio" name="mode" value="audio">صوت بس</label>
+    <label><input type="radio" name="mode" value="audio">Audio</label>
   </div>
-  <button class="row" id="update">حدّث أداة التحميل<small>جرّبها لو موقع كان شغال ووقف.</small></button>
-  <button class="row" id="clean">امسح النسخ المؤقتة<small>بيمسح الملفات من a-Shell بس. اللي حفظته في الصور بيفضل.</small></button>
-  <button class="row" id="copy">انسخ أمر التجهيز<small>لو a-Shell مفتحش لوحده، افتحه والصق الأمر فيه.</small></button>
-  <button id="close">تمام</button>
+  <div class="row">Sign in<small>For posts that only members can see. Sign in inside a-Shell, close a-Shell completely, then come back here. Nazzel never sees your password.</small>
+    <div class="sites">
+      <button data-login="https://x.com/login">X</button>
+      <button data-login="https://www.instagram.com/accounts/login/">Instagram</button>
+      <button data-login="https://m.facebook.com/login/">Facebook</button>
+    </div>
+  </div>
+  <button class="row" id="update">Update<small>Try this when a site that used to work stops working.</small></button>
+  <button class="row" id="clean">Delete temporary copies<small>Removes the files inside a-Shell only. Videos saved to Photos stay.</small></button>
+  <button class="row" id="copy">Copy setup command<small>If a-Shell does not open by itself, open it and paste this.</small></button>
+  <button id="close">Done</button>
 </dialog>
 <script src="app.js"></script>
 </body>

@@ -22,6 +22,9 @@ COPIED = os.path.join(HERE, ".nazzel-link")
 # One post on these sites can hold several videos. Everywhere else only the linked video is taken.
 ALBUM_SITES = ("instagram.com", "twitter.com", "x.com", "threads.net", "threads.com", "reddit.com", "facebook.com")
 ALBUM_MAX = 10
+# These hide some posts from visitors. The person can sign in inside a-Shell's own browser (Nazzel settings).
+ACCOUNT_SITES = ("twitter.com", "x.com", "instagram.com", "facebook.com", "fb.watch", "threads.net", "threads.com")
+SIGN_INS = os.path.expanduser("~/Library/Cookies/Cookies.binarycookies")
 MODES = ("best", "720", "480", "audio")
 PHOTOS_CODECS = ("avc", "h264", "hev", "hvc", "h265")
 
@@ -67,9 +70,13 @@ def find_link(text):
     return found.group(0).rstrip(".,;:!?)]}\u200e\u200f\u2069")
 
 
-def options(mode, link, stamp):
-    host = re.sub(r"^https?://([^/:?#]+).*$", r"\1", link).lower()
-    album = any(host == s or host.endswith("." + s) for s in ALBUM_SITES)
+def on_site(link, sites):
+    host = re.sub(r"^https?://([^/:?#]+).*$", r"\1", link, flags=re.I).lower()
+    return any(host == s or host.endswith("." + s) for s in sites)
+
+
+def options(mode, link, stamp, signed_in=False):
+    album = on_site(link, ALBUM_SITES)
     opts = {
         "outtmpl": os.path.join(SAVE, stamp + "_%(autonumber)02d.%(ext)s"),
         "noplaylist": True,
@@ -85,6 +92,8 @@ def options(mode, link, stamp):
         "postprocessor_hooks": [on_process],
         "cachedir": os.path.join(HERE, ".nazzel-cache"),
     }
+    if signed_in:
+        opts["cookiesfrombrowser"] = ("safari",)
     if mode == "audio":
         opts["format"] = "ba[ext=m4a]/ba/b"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "m4a"}]
@@ -115,9 +124,22 @@ def on_process(state):
         say("Preparing the file...", YELLOW)
 
 
-def explain(error):
+def needs_account(link, error):
+    """True for errors that these sites also give when a post is only hidden from visitors."""
+    signs = ("no video", "log in", "login", "logged", "cookies", "authenticat", "authoriz", "not available",
+             "unavailable", "empty media", "nsfw", "cannot parse", "unsupported url")
+    return on_site(link, ACCOUNT_SITES) and any(sign in str(error).lower() for sign in signs)
+
+
+def explain(error, link=""):
     text = re.sub(r"\x1b\[[0-9;]*m", "", str(error))
     low = text.lower()
+    if needs_account(link, error):
+        if os.path.exists(SIGN_INS):
+            return ("No video here, or your account cannot see it. If you are not signed in, "
+                    "open Nazzel settings and choose the site under Sign in."), text
+        return ("No video is visible without an account. If the post does have a video, "
+                "open Nazzel settings and choose the site under Sign in."), text
     rules = [
         (("drm",), "This video is DRM protected. It cannot be downloaded."),
         (("unsupported url", "no video", "no media", "there is no video"), "No video was found on this page."),
@@ -172,15 +194,32 @@ def photos_ready(path, codec):
     return path
 
 
-def download(link, mode):
+def fetch(link, opts):
     import yt_dlp
 
+    Log.last = ""
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(link, download=True)
+    if info and "entries" in info:
+        info["entries"] = list(info["entries"] or [])
+    if not info or info.get("entries") == []:
+        raise RuntimeError(Log.last or "no video")
+    return info
+
+
+def download(link, mode):
     os.makedirs(SAVE, exist_ok=True)
     stamp = time.strftime("%m%d_%H%M%S")
     say("Reading the link...", YELLOW)
-    with yt_dlp.YoutubeDL(options(mode, link, stamp)) as ydl:
-        info = ydl.extract_info(link, download=True)
-    entries = [e for e in (info or {}).get("entries") or [info] if e]
+    try:
+        info = fetch(link, options(mode, link, stamp))
+    except Exception as error:
+        # The account is used only for a post that visitors cannot see, never for ordinary downloads.
+        if not (needs_account(link, error) and os.path.exists(SIGN_INS)):
+            raise
+        say("Trying with your account...", YELLOW)
+        info = fetch(link, options(mode, link, stamp, signed_in=True))
+    entries = [e for e in info.get("entries") or [info] if e]
     files = []
     for number, entry in enumerate(entries, 1):
         for item in entry.get("requested_downloads") or []:
@@ -246,7 +285,7 @@ def main(args):
         except ImportError:
             say("\nSetup is not finished. In the Nazzel app tap Update.", RED)
         except Exception as error:
-            message, detail = explain(error)
+            message, detail = explain(error, link)
             say(f"\n{message}", BOLD + RED)
             say(detail[:300])
         return 1
