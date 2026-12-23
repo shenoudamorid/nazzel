@@ -170,7 +170,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/health":
-            return self.answer(200, ok=True)
+            return self.answer(200, app="nazzel")
         if path == "/":
             self.head(302, "text/plain", 0, Location=APP_PAGE)
             return None

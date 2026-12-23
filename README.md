@@ -7,9 +7,10 @@ An all-black app with one circle. Copy a video link, tap the circle, and the vid
 ## Set up (once)
 
 1. Open the link in Safari, tap Share, then Add to Home Screen.
-2. Make your own free server: [Deploy to Render](https://render.com/deploy?repo=https://github.com/shenoudamorid/nazzel). Sign in and approve; the first build takes about 5 minutes.
+2. Make your own free server on [Railway](https://railway.com/new/github), which needs no card: sign in with GitHub, choose this repository, and wait for the build. Then open the service, Settings, Networking, Generate Domain.
+3. Copy that address, open the app, and tap the circle.
 
-The app expects the server at `https://nazzel-shenouda.onrender.com`. If Render gives it another address, paste that in the app's settings.
+The server is a plain `Dockerfile`, so any host that runs one will do.
 
 ## How it works
 
@@ -27,7 +28,7 @@ After the first failure the server fetches the newest yt-dlp and tries again.
 
 - Posts that a site shows only to its members, and DRM protected video, are not downloaded.
 - Sites sometimes refuse servers. YouTube does it most of the time.
-- Render's free plan sleeps after 15 quiet minutes and takes about a minute to wake. It includes 5 GB of traffic a month.
+- Railway's Free plan gives $5 of usage a month and lets the server sleep after a few quiet minutes. Read its fair use policy.
 - Only download what you have the right to keep.
 
 | File | What it does |
@@ -36,6 +37,6 @@ After the first failure the server fetches the newest yt-dlp and tries again.
 | `sw.js` | Opens the app without internet. Raise the `CACHE` number with every change |
 | `server/server.py` | Takes jobs from the app and serves the files. Deletes them after 20 minutes |
 | `server/engine.py` | Finds and downloads one video |
-| `render.yaml` | Tells Render how to run the server |
+| `Dockerfile`, `railway.json` | How a host builds and runs the server |
 
 Font: Jost, SIL Open Font License 1.1.
