@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nazzel</title>
 <meta name="description" content="Copy a video link and tap the circle.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#1d1e20">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,81 +14,118 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-@font-face{font-family:Lalezar;src:url(fonts/lalezar.woff2) format("woff2");font-display:block}
-@font-face{font-family:Readex;src:url(fonts/readex.woff2) format("woff2");font-weight:160 700;font-display:swap}
+@font-face{font-family:Jost;src:url(fonts/jost.woff2) format("woff2");font-weight:100 900;font-display:block}
+:root{--ink:#f3f4f6;--dim:#9b9ea4;--line:#2a2b2e;--ice:#a9c6ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none}
-body{font:400 17px/1.6 Readex,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#000;color:var(--ink)}
+body{font:300 17px/1.5 Jost,system-ui,sans-serif;-webkit-user-select:none;user-select:none;background:linear-gradient(#1d1e20,#0b0b0c 58%,#000)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid #6f9bff;outline-offset:6px}
+:focus-visible{outline:2px solid var(--ice);outline-offset:6px}
 [hidden]{display:none!important}
 
-main{height:100dvh;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;padding:calc(env(safe-area-inset-top) + 16px) 24px calc(env(safe-area-inset-bottom) + 20px)}
-#circle{grid-row:2;position:relative;width:min(80vw,46dvh,440px);aspect-ratio:1;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;align-content:center;transition:transform .16s cubic-bezier(.2,.8,.3,1)}
-#circle:active{transform:scale(.93)}
-#circle svg{width:26%;height:auto;display:block;overflow:visible}
-#circle .arrow{transform-box:fill-box}
-#circle.go .arrow{animation:drop .55s cubic-bezier(.5,0,.4,1)}
-#word{font:400 clamp(52px,17vw,88px)/1 Lalezar,Readex,sans-serif;margin-top:.12em}
-#word.long{font-size:clamp(40px,13vw,66px)}
-#circle::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:4px solid transparent}
-#circle.go::after{border-top-color:#fff;animation:spin .9s linear infinite}
-@keyframes drop{0%{transform:none;opacity:1}45%{transform:translateY(70%);opacity:0}46%{transform:translateY(-70%);opacity:0}100%{transform:none;opacity:1}}
-@keyframes spin{to{transform:rotate(1turn)}}
-@media (prefers-reduced-motion:reduce){#circle.go .arrow,#circle.go::after{animation:none}#circle.go::after{border-color:#fff}}
+main{height:100dvh;display:grid;grid-template-rows:1fr auto 1fr;justify-items:center;padding:calc(env(safe-area-inset-top) + 18px) 24px calc(env(safe-area-inset-bottom) + 18px)}
+header{grid-area:1/1;align-self:center;text-align:center}
+h1{margin:0;font-weight:200;font-size:clamp(28px,9vw,40px);line-height:1.1;letter-spacing:.3em;margin-right:-.3em}
+header p{margin:10px 0 0;font-size:13px;letter-spacing:.34em;margin-right:-.34em;color:var(--dim)}
+#gear{grid-area:1/1;align-self:start;justify-self:end;width:48px;height:48px;margin:-6px -12px 0;display:grid;place-items:center;color:#7d8086}
+#gear svg{width:24px}
 
-#below{grid-row:3;align-self:start;margin-top:40px;text-align:center;max-width:21em}
-#say{margin:0;text-wrap:balance}
-#alt{margin-top:10px;min-height:44px;padding:0 14px;color:#9db8ff;text-decoration:underline;text-underline-offset:5px}
-#gear{grid-row:1;grid-column:1;align-self:start;justify-self:end;width:48px;height:48px;margin:-4px -12px 0;display:grid;place-items:center;color:#a6a6a6}
-#gear svg{width:26px;height:26px}
+#circle{grid-area:2/1;position:relative;width:min(62vw,36dvh,320px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 44%,#303135,#17181a 46%,#0a0a0b 78%);box-shadow:0 26px 60px -18px #000;transition:transform .18s cubic-bezier(.2,.8,.3,1)}
+#circle:active{transform:scale(.95)}
+/* The rim: brushed metal, lit from one side. It is also the progress gauge. */
+#rim{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 300deg,#f7f8fa,#8b8e94 14%,#3a3b3f 30%,#2b2c2f 50%,#4a4c50 68%,#a8abb1 84%,#f7f8fa);
+  -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 3.5px),#000 calc(100% - 3px));transition:opacity .3s}
+.busy #rim{animation:turn 1.5s linear infinite}
+.count #rim{animation:none;opacity:.28}
+#gauge{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);opacity:0;transition:opacity .3s}
+.count #gauge,.done #gauge{opacity:1}
+#gauge circle{fill:none;stroke:#fff;stroke-width:1.5;stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .5s linear}
+@keyframes turn{to{transform:rotate(1turn)}}
+#face{display:grid;justify-items:center;gap:10px}
+#face svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#big{font-weight:200;font-size:clamp(44px,15vw,64px);line-height:1;font-variant-numeric:tabular-nums}
+#small{font-size:14px;letter-spacing:.28em;margin-right:-.28em}
+@media (prefers-reduced-motion:reduce){.busy #rim{animation-duration:6s}}
 
-dialog{width:100%;max-width:520px;margin:auto auto 0;border:0;padding:26px 24px calc(env(safe-area-inset-bottom) + 24px);background:#1b1b1d;color:#fff;border-radius:28px 28px 0 0;max-height:88dvh;overflow:auto}
-dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog[open]{animation:up .24s cubic-bezier(.2,.8,.3,1)}
+#below{grid-area:3/1;align-self:start;text-align:center;margin-top:34px;max-width:19em;min-height:88px}
+#say{margin:0;color:#d4d6da;text-wrap:balance}
+#alt{min-height:44px;padding:0 14px;color:var(--ice)}
+#videos{grid-area:3/1;align-self:end;min-height:64px;padding:0 18px;color:var(--ice);display:grid;justify-items:center;gap:8px;font-size:15px;letter-spacing:.3em}
+#videos span{margin-right:-.3em}
+#videos svg{width:30px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+
+@media (max-height:640px){#circle{width:min(48vw,28dvh)}#below{margin-top:16px;line-height:1.35}#videos{min-height:44px}#videos svg{display:none}}
+
+dialog{width:100%;max-width:540px;margin:auto auto 0;border:0;padding:24px 22px calc(env(safe-area-inset-bottom) + 20px);background:#121315;color:var(--ink);border-radius:26px 26px 0 0;border-top:1px solid #303236;max-height:86dvh;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(0,0,0,.66)}
+dialog[open]{animation:up .26s cubic-bezier(.2,.8,.3,1)}
 @keyframes up{from{transform:translateY(40%)}}
 @media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
-h2{font-size:17px;font-weight:600;margin:0 0 12px}
-.modes{display:grid;grid-template-columns:repeat(4,1fr);background:#000;border-radius:14px;padding:4px;margin-bottom:22px}
-.modes label{position:relative;display:grid;place-items:center;min-height:46px;border-radius:11px;font-size:15px}
-.modes input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%}
-.modes label:has(:checked){background:#fff;color:#000;font-weight:600}
-.modes label:has(:focus-visible){outline:3px solid #6f9bff}
-.row{display:block;width:100%;text-align:start;padding:13px 0;border-top:1px solid #38383b}
-.row small{display:block;font-size:14px;line-height:1.6;color:#b4b4b8}
-#works{margin:14px 0 0;padding-top:14px;border-top:1px solid #38383b;font-size:14px;color:#b4b4b8}
-#close{display:block;width:100%;min-height:52px;margin-top:18px;border-radius:14px;background:#fff;color:#000;font-weight:600}
+h2{margin:0 0 14px;font-weight:300;font-size:22px}
+h3{margin:22px 0 8px;font-weight:400;font-size:17px}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:14px;padding:3px;background:#0a0a0b}
+.modes label{position:relative;display:grid;place-items:center;min-height:46px;border-radius:11px;font-size:16px;color:var(--dim)}
+.modes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.modes label:has(:checked){background:#2a2c30;color:#fff;font-weight:400}
+.modes label:has(:focus-visible){outline:2px solid var(--ice)}
+.note{margin:0;color:var(--dim);font-size:15px}
+#address{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:#0a0a0b;color:#fff;font:300 16px Jost,system-ui,sans-serif;padding:0 14px;margin-bottom:8px;-webkit-user-select:text;user-select:text}
+.wide{display:block;width:100%;min-height:52px;margin-top:20px;border-radius:14px;background:#26282c;font-weight:400}
+.link{min-height:44px;color:var(--ice)}
+
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+#list .shot{width:76px;height:54px;border-radius:10px;background:#0a0a0b center/cover;display:grid;place-items:center;border:1px solid var(--line)}
+#list .shot svg{width:20px;fill:#fff}
+#list b{display:block;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list small{color:var(--dim);font-size:14px}
+#list div{min-width:0}
+#list .save{min-height:44px;padding:0 6px;color:var(--ice)}
+#list .drop{min-height:32px;color:var(--dim);font-size:14px;margin-left:12px}
+#player{background:#000;padding:0;border:0;border-radius:0;max-height:none;height:100dvh;max-width:none;margin:0}
+#player video{width:100%;height:100%;object-fit:contain}
+#player button{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:14px;min-height:44px;padding:0 16px;border-radius:22px;background:rgba(30,31,34,.8);z-index:1}
 </style>
 </head>
 <body>
 <main>
-  <button id="gear" aria-label="Settings" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
-  </button>
+  <header><h1>NAZZEL</h1><p>VIDEO SAVER</p></header>
+  <button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
   <button id="circle" aria-describedby="say">
-    <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="arrow" d="M30 5v46M10 33l20 20 20-20"/></svg>
-    <span id="word">Download</span>
+    <span id="rim"></span>
+    <svg id="gauge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49.2" pathLength="100"/></svg>
+    <span id="face"><svg id="icon" viewBox="0 0 44 44" aria-hidden="true"><path/></svg><span id="big" hidden></span><span id="small" hidden></span></span>
   </button>
-  <div id="below" aria-live="polite">
-    <p id="say"></p>
-    <button id="alt" hidden></button>
-  </div>
+  <div id="below" aria-live="polite"><p id="say"></p><button id="alt" hidden></button></div>
+  <button id="videos" hidden><svg viewBox="0 0 30 24" aria-hidden="true"><rect x="1" y="6" width="28" height="17" rx="3"/><path d="M5 2.5h20M12.5 11v7l6-3.5z"/></svg><span>VIDEOS</span></button>
 </main>
 
-<dialog id="sheet" aria-label="Settings">
-  <h2>Quality</h2>
+<dialog id="settings" aria-label="Settings">
+  <h2>Settings</h2>
+  <h3>Quality</h3>
   <div class="modes" role="radiogroup" aria-label="Quality">
     <label><input type="radio" name="mode" value="best">Best</label>
     <label><input type="radio" name="mode" value="720">720</label>
     <label><input type="radio" name="mode" value="480">480</label>
     <label><input type="radio" name="mode" value="audio">Audio</label>
   </div>
-  <button class="row" id="update">Update<small>Try this when a site that used to work stops working.</small></button>
-  <button class="row" id="clean">Delete temporary copies<small>Removes the files inside a-Shell only. Videos saved to Photos stay.</small></button>
-  <button class="row" id="copy">Copy setup command<small>If a-Shell does not open by itself, open it and paste this.</small></button>
-  <p id="works">Works with public videos on YouTube, TikTok, Instagram, Facebook, X, Threads, Reddit, Snapchat, Pinterest, Vimeo and many more. No account needed.</p>
-  <button id="close">Done</button>
+  <h3>Your server</h3>
+  <input id="address" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Server address">
+  <p class="note" id="health"></p>
+  <h3>What works</h3>
+  <p class="note">Public videos from X, Facebook, Instagram, TikTok, Threads, Reddit, Snapchat, Pinterest, Vimeo and many other sites. No account needed. YouTube often refuses free servers.</p>
+  <button class="wide" data-close>Done</button>
 </dialog>
+
+<dialog id="library" aria-label="Videos">
+  <h2>Videos</h2>
+  <ul id="list"></ul>
+  <p class="note" id="empty">Videos you download appear here.</p>
+  <button class="wide" data-close>Done</button>
+</dialog>
+
+<dialog id="player" aria-label="Player"><button data-close>Close</button><video controls playsinline></video></dialog>
 <script src="app.js"></script>
 </body>
 </html>

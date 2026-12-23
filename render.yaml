@@ -1,0 +1,14 @@
+# One free web service on Render: https://render.com/deploy?repo=https://github.com/shenoudamorid/nazzel
+services:
+  - type: web
+    name: nazzel-shenouda
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - server/**
+        - render.yaml
